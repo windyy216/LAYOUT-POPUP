@@ -98,6 +98,13 @@ select,input[type=text],input[type=number]{width:100%;font:inherit;padding:6px 8
     <button class="btn" data-add="big"><span class="sw" style="background:#C48C00"></span>Gian lớn 3,5 × 3 m</button>
     <button class="btn" data-add="decor"><span class="sw" style="background:#0E93A0;border-radius:50%"></span>Điểm check-in / decor</button>
   </div>
+  <h2 style="margin-top:16px">Rào quần áo</h2>
+  <div class="row2"><div><label class="f">Dài (m)</label>
+    <select id="rkLen"><option value="1">1 m</option><option value="1.2" selected>1,2 m</option><option value="1.5">1,5 m</option><option value="1.8">1,8 m</option><option value="2">2 m</option></select></div>
+    <div><label class="f">Sâu (m)</label>
+    <select id="rkDep"><option value="0.5" selected>0,5 m</option><option value="0.6">0,6 m</option></select></div></div>
+  <button class="btn" data-add="rack" style="margin-top:8px"><span class="sw" style="background:#5b6270"></span>＋ Thêm rào quần áo</button>
+  <p class="muted" style="margin-top:6px">Rào đặt chồng lên gian được (không báo lỗi chồng ô) và không tính vào số gian. Bấm R để xoay ngang/dọc.</p>
   <p class="muted" style="margin-top:12px">Ô mới hiện ở giữa màn hình. Kéo nó vào chỗ bạn muốn.</p>
   <h2>Thao tác nhanh</h2>
   <div class="muted">
@@ -158,14 +165,14 @@ const CATS = {
   LN:{n:'Lưu niệm độc đáo',c:'#F37427'}, TT:{n:'Thời trang, secondhand',c:'#D62365'},
   DA:{n:'Đồ ăn mang về',c:'#228C46'}, KG:{n:'Ký gửi lưu niệm',c:'#6C3E16'},
   TG:{n:'Dịch vụ tương tác',c:'#623294'}, GM:{n:'Game / PR',c:'#1E5CB7'},
-  GL:{n:'Gian lớn',c:'#C48C00'}, DC:{n:'Check-in / decor',c:'#0E93A0'}
+  GL:{n:'Gian lớn',c:'#C48C00'}, DC:{n:'Check-in / decor',c:'#0E93A0'}, RK:{n:'Rào quần áo',c:'#5b6270'}
 };
 const TYPES = {
   booth:{w:1.5,h:2,cat:null,unit:'gian'},
   table:{w:2,h:1,cat:null,unit:'bàn'}, shelf:{w:2,h:1.5,cat:null,unit:'bàn'},
   fashion:{w:3,h:2,cat:'TT',unit:'gian'}, service:{w:2.5,h:2,cat:'TG',unit:'gian'},
   game:{w:3,h:3,cat:'GM',unit:'gian'}, big:{w:3.5,h:3,cat:'GL',unit:'gian'},
-  decor:{w:2.6,h:2.6,cat:'DC',unit:''}
+  decor:{w:2.6,h:2.6,cat:'DC',unit:''}, rack:{w:1.2,h:0.5,cat:'RK',unit:'cái'}
 };
 const FACES = ['N','E','S','W'];
 const FACE_VI = {N:'Hướng lên (Bắc)',E:'Hướng phải (Đông)',S:'Hướng xuống (Nam)',W:'Hướng trái (Tây)'};
@@ -183,6 +190,7 @@ let showRoute = true, showMeasure = true, showDims = true, REF = null;
 let db = null, saveTimer = null, saving = false, pendingSave = false, dbWritable = true;
 let bgDataURL = null;
 
+const isExtra = it => it.type==='decor' || it.type==='rack';
 function el(tag, attrs, parent){ const e = document.createElementNS(NS, tag);
   for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
 function uid(){ return Math.random().toString(36).slice(2, 9); }
@@ -244,6 +252,22 @@ function drawItem(it, parent){
     el('rect', {x:tb[0], y:tb[1], width:tb[2], height:tb[3], fill:c, rx:0.04}, g);
     el('circle', {cx:ch[0], cy:ch[1], r:0.2, fill:tint(c,.45), stroke:c, 'stroke-width':0.04}, g);
     label(g, {...it, w:tb[2], h:tb[3]}, tb[0]+tb[2]/2, tb[1]+tb[3]/2, 0.32, '#fff');
+  } else if (it.type==='rack'){
+    const c2 = '#5b6270', along = w >= h, L = along ? w : h, D = along ? h : w;
+    el('rect', {x, y, width:w, height:h, fill:'rgba(91,98,112,.10)', stroke:c2, 'stroke-width':0.03, 'stroke-dasharray':'0.08 0.06', rx:0.05}, g);
+    const cx = x+w/2, cy = y+h/2;
+    // hangers
+    const n = Math.max(3, Math.round(L/0.14));
+    for (let i=0;i<n;i++){ const t = (i+0.5)/n*L - L/2;
+      if (along) el('line',{x1:cx+t,y1:y+0.06,x2:cx+t,y2:y+h-0.06,stroke:'#9aa1ad','stroke-width':0.025},g);
+      else el('line',{x1:x+0.06,y1:cy+t,x2:x+w-0.06,y2:cy+t,stroke:'#9aa1ad','stroke-width':0.025},g); }
+    // rail + end posts
+    if (along){ el('line',{x1:x+0.05,y1:cy,x2:x+w-0.05,y2:cy,stroke:c2,'stroke-width':0.08,'stroke-linecap':'round'},g);
+      [x+0.05,x+w-0.05].forEach(px=>el('circle',{cx:px,cy,r:0.07,fill:c2},g)); }
+    else { el('line',{x1:cx,y1:y+0.05,x2:cx,y2:y+h-0.05,stroke:c2,'stroke-width':0.08,'stroke-linecap':'round'},g);
+      [y+0.05,y+h-0.05].forEach(py=>el('circle',{cx,cy:py,r:0.07,fill:c2},g)); }
+    const t = el('text',{x:along?cx:x+w+0.12, y:along?y-0.12:cy, 'font-size':0.22, 'text-anchor':along?'middle':'start', 'dominant-baseline':along?'auto':'central', fill:c2, 'font-family':'Arial', 'font-weight':700}, g);
+    t.textContent = `rào ${fmt(L)} m`;
   } else if (it.type==='decor'){
     el('ellipse', {cx:x+w/2, cy:y+h/2, rx:w/2, ry:h/2, fill:tint(c,.6), stroke:c, 'stroke-width':0.12}, g);
     label(g, it, x+w/2, y+h/2, 0.42, '#0a5a62');
@@ -311,7 +335,7 @@ function drawItem(it, parent){
 
 function overlaps(){
   const bad = new Set();
-  const solid = items.filter(i => i.type !== 'decor');
+  const solid = items.filter(i => !isExtra(i));
   for (let i=0;i<solid.length;i++) for (let j=i+1;j<solid.length;j++){
     const a = solid[i], b = solid[j];
     if (a.x < b.x+b.w-0.03 && b.x < a.x+a.w-0.03 && a.y < b.y+b.h-0.03 && b.y < a.y+a.h-0.03){ bad.add(a.id); bad.add(b.id); }
@@ -364,7 +388,7 @@ function renderDims(){
   }
   if (!showDims) return;
   const back = it => ({N:it.y+it.h, S:it.y, W:it.x+it.w, E:it.x})[it.face];
-  const pool = items.filter(i => i.type!=='decor');
+  const pool = items.filter(i => !isExtra(i));
   const done = new Set();
   for (const a of pool){
     if (done.has(a.id)) continue;
@@ -435,32 +459,35 @@ function renderMeasure(){
 
 function tally(){
   const t = {}; let total = 0, A = 0;
-  for (const it of items){ if (it.type==='decor') continue; t[it.cat] = (t[it.cat]||0)+1; total++; if (it.A) A++; }
-  return {t, total, A};
+  let racks = 0, rackLen = 0;
+  for (const it of items){ if (it.type==='rack'){ racks++; rackLen += Math.max(it.w,it.h); continue; } if (it.type==='decor') continue; t[it.cat] = (t[it.cat]||0)+1; total++; if (it.A) A++; }
+  return {t, total, A, racks, rackLen};
 }
 function unitOf(cat){ return 'gian'; }
 
 function renderCounts(bad){
-  const {t, total, A} = tally();
+  const {t, total, A, racks, rackLen} = tally();
   let h = '';
-  for (const k of Object.keys(CATS)){ if (k==='DC') continue;
+  for (const k of Object.keys(CATS)){ if (k==='DC' || k==='RK') continue;
     h += `<div class="cnt"><span class="sw" style="background:${CATS[k].c}"></span>${CATS[k].n}<b>${t[k]||0} ${unitOf(k)}</b></div>`; }
   h += `<div class="tot"><span>Tổng</span><span>${total}</span></div>`;
   h += `<div class="muted">Vị trí A (giá cao): <b>${A}</b></div>`;
+  h += `<div class="cnt" style="margin-top:8px"><span class="sw" style="background:#5b6270"></span>Rào quần áo<b>${racks} cái · ${fmt(rackLen)} m</b></div>`;
   $('counts').innerHTML = h;
   $('warn').innerHTML = bad.size ? `<div class="warnbox">⚠ Có ${bad.size} ô đang chồng lên nhau (viền đỏ nét đứt).</div>` : '';
 }
 
 function renderLegend(){
   gLegend.textContent = '';
-  const {t, total, A} = tally();
+  const {t, total, A, racks, rackLen} = tally();
   const x0 = 8.6, y0 = 52.6; let y = y0;
   const tx = (x, y, s, size, w, fill) => { const e = el('text', {x, y, 'font-size':size, 'font-weight':w||400, fill:fill||'#1d1d1f', 'font-family':'Arial, Helvetica, sans-serif'}, gLegend); e.textContent = s; return e; };
   tx(x0, y+1, 'BỐ CỤC CHỢ TRONG NHÀ', 1.15, 700); y += 2.6;
-  for (const k of Object.keys(CATS)){ if (k==='DC') continue;
+  for (const k of Object.keys(CATS)){ if (k==='DC' || k==='RK') continue;
     el('rect', {x:x0, y:y-0.85, width:1.8, height:1.1, fill:CATS[k].c}, gLegend);
     tx(x0+2.5, y, `${CATS[k].n} · ${t[k]||0} ${unitOf(k)}`, 0.85, 700); y += 1.75; }
-  y += 0.4; tx(x0, y, `TỔNG: ${total} gian/bàn  ·  Vị trí A: ${A}`, 1.0, 700); y += 2;
+  y += 0.4; tx(x0, y, `TỔNG: ${total} gian/bàn  ·  Vị trí A: ${A}`, 1.0, 700); y += 1.5;
+  if (racks){ tx(x0, y, `Rào quần áo: ${racks} cái · tổng ${fmt(rackLen)} m`, 0.8, 700, '#5b6270'); y += 1.5; } else y += 0.5;
   el('rect', {x:x0+0.1, y:y-0.85, width:1.6, height:1.0, fill:'none', stroke:'#e8aa00', 'stroke-width':0.16}, gLegend);
   tx(x0+2.5, y, 'Vị trí A – giá cao: đầu dãy, đối diện cổng, quanh check-in', 0.7); y += 1.5;
   el('line', {x1:x0, y1:y-0.3, x2:x0+1.8, y2:y-0.3, stroke:'#00a0b0', 'stroke-width':0.26, 'stroke-dasharray':'0.5 0.3'}, gLegend);
@@ -558,6 +585,7 @@ function addItem(type){
   let T = TYPES[type];
   if (type === 'custom'){ const cw = parseFloat($('cW').value), chh = parseFloat($('cH').value);
     if (!(cw >= 0.5 && chh >= 0.5)) return; T = {w:r1(cw), h:r1(chh), cat:null}; type = 'booth'; }
+  if (type === 'rack') T = {w:parseFloat($('rkLen').value), h:parseFloat($('rkDep').value), cat:'RK'};
   const cat = T.cat || $('addCat').value;
   pushHist();
   const it = {id:uid(), type, cat, w:T.w, h:T.h, face:type==='game'?'E':'N', A:false,
@@ -569,7 +597,7 @@ function addItem(type){
 function renumber(){
   pushHist();
   const by = {};
-  for (const it of items){ if (it.type==='decor') continue; (by[it.cat] = by[it.cat] || []).push(it); }
+  for (const it of items){ if (isExtra(it)) continue; (by[it.cat] = by[it.cat] || []).push(it); }
   for (const k in by){ by[k].sort((a,b) => (Math.round(a.y) - Math.round(b.y)) || (a.x - b.x));
     by[k].forEach((it,i) => it.label = k + String(i+1).padStart(2,'0')); }
   changed();
