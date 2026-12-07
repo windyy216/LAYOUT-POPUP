@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gian hàng khung giàn giáo – Anatomy & 360°</title>
+<style>
+:root{--bg:#f3f6f4;--surf:#fff;--ink:#17302b;--mut:#5b716b;--line:#d5e0dc;--acc:#2aa58a;--accink:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101a18;--surf:#17241f;--ink:#e6f2ee;--mut:#9ab3ab;--line:#2a3d37;--acc:#4fd1b0;--accink:#08201a}}
+:root[data-theme="dark"]{--bg:#101a18;--surf:#17241f;--ink:#e6f2ee;--mut:#9ab3ab;--line:#2a3d37;--acc:#4fd1b0;--accink:#08201a}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro","Segoe UI",system-ui,sans-serif}
+header{padding:20px 20px 8px;max-width:1100px;margin:0 auto}
+h1{font-size:clamp(22px,4vw,34px);margin:0 0 4px;font-weight:700;letter-spacing:-.01em}
+header p{margin:0;color:var(--mut);max-width:70ch}
+main{max-width:1100px;margin:0 auto;padding:12px 20px 48px}
+#stage{position:relative;height:min(68vh,560px);min-height:340px;background:var(--surf);border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:none}
+canvas{display:block;width:100%;height:100%;cursor:grab}
+.dims{position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.dims span{background:var(--surf);border:1px solid var(--line);border-radius:8px;padding:2px 9px;font-size:13px}
+.dl{position:absolute;left:0;top:0;transform:translate(-50%,-50%);pointer-events:none;background:var(--surf);border:1px solid var(--acc);color:var(--ink);border-radius:6px;padding:1px 7px;font-size:12px;font-weight:600;white-space:nowrap;transition:opacity .2s;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+button{font:inherit;font-size:14px;color:var(--ink);background:var(--surf);border:1px solid var(--line);border-radius:9px;padding:7px 13px;cursor:pointer}
+button:hover{border-color:var(--acc)}button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+h2{font-size:22px;margin:32px 0 10px}
+.wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surf)}
+table{border-collapse:collapse;width:100%;min-width:760px;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:color-mix(in srgb,var(--acc) 14%,var(--surf));font-weight:600}
+tr:last-child td{border-bottom:0}
+td:first-child{font-weight:600;white-space:nowrap}
+.note{color:var(--mut);font-size:14px;margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+<h1>Gian hàng khung ống thép – bản 3D 360° và bảng anatomy</h1>
+<p>Kích thước 5 m dài × 3 m rộng × 5,8 m cao, phần trên chia 2 tầng, tổng 12 ô vuông (3 × 2 × 2), mỗi ô khoảng 1,67 × 1,5 × 1,45 m. Kéo để xoay, cuộn hoặc chụm hai ngón để thu phóng.</p>
+</header>
+<main>
+<div class="bar" id="colors" style="margin-top:0"><span class="lbl" style="color:var(--mut);font-size:14px;align-self:center">Màu khung:</span><button data-c="brown" class="on">Nâu RAL 8017</button><button data-c="green">Xanh mint</button></div>
+<div id="stage"><canvas id="c"></canvas><div class="dims"><span>Dài 5 m</span><span>Rộng 3 m</span><span>Cao 5,8 m</span></div></div>
+<div class="bar" id="bar">
+<button data-a="auto" class="on">Tự xoay 360°</button>
+<button data-v="iso">Góc 3/4</button><button data-v="front">Mặt trước</button><button data-v="side">Mặt hông</button><button data-v="back">Mặt sau</button><button data-v="top">Từ trên</button>
+<button data-a="explode">Tách lớp (anatomy)</button>
+<button data-d="tong" class="on">Tổng thể</button><button data-d="tang">Cao từng tầng</button><button data-d="nhip">Nhịp 1,67 m</button><button data-d="quay">Quầy &amp; tường</button><button data-d="hong">Tấm hông</button><button data-d="ong">Ống Ø48,3</button><button data-d="all">Tất cả</button>
+</div>
+
+<h2>Bảng anatomy – các bộ phận gian hàng</h2>
+<div class="wrap"><table>
+<thead><tr><th>Bộ phận</th><th>Vật liệu</th><th>Quy cách đề xuất</th><th>Số lượng ước tính</th><th>Cách lắp đặt</th></tr></thead>
+<tbody>
+<tr><td>Nền / bục</td><td>Bê tông hoặc ván sàn lót chống nước</td><td>5,6 × 3,6 m, dày 100 mm</td><td>1 bục</td><td>Cân phẳng trước, đặt base plate lên nền.</td></tr>
+<tr><td>Chân đế (base plate)</td><td>Thép mạ kẽm</td><td>150 × 150 × 6 mm, có lỗ bắt vít nở</td><td>8 cái</td><td>Bắt vít nở xuống nền, cắm cột vào ống chân đế.</td></tr>
+<tr><td>Cột đứng</td><td>Ống thép giàn giáo Ø48,3 mm, dày 2,3–3 mm, sơn tĩnh điện màu nâu sô cô la RAL 8017</td><td>2 đoạn × 2,9 m nối chồng, tổng 5,8 m</td><td>12 cột (8 cột cao 5,8 m + 4 cột giữa cao 2,9 m)</td><td>Nối ở cao độ 2,9 m (đáy khung vuông trên) bằng ống nối trong (spigot) hoặc khớp nối thẳng, siết bu lông.</td></tr>
+<tr><td>Thanh ngang dọc theo chiều dài</td><td>Ống thép Ø48,3 mm</td><td>Mỗi nhịp 1,67 m, 3 nhịp</td><td>27 thanh (3 nhịp × 3 dãy × 3 cao độ)</td><td>Kẹp vào cột bằng khớp nối vuông góc ở cao độ 2,9 m, 4,35 m và 5,8 m.</td></tr>
+<tr><td>Thanh ngang theo chiều rộng</td><td>Ống thép Ø48,3 mm</td><td>Dài 3 m</td><td>12 thanh (4 hàng × 3 cao độ)</td><td>Cùng cao độ với thanh dọc, dùng khớp nối vuông góc.</td></tr>
+<tr><td>Khớp nối (coupler)</td><td>Thép mạ kẽm/đồng thau, bu lông M12</td><td>Khớp vuông góc và khớp xoay</td><td>Khoảng 90 vuông góc + 24 xoay</td><td>Siết bằng cờ lê 19 mm, lực siết khoảng 50 N·m.</td></tr>
+<tr><td>Giằng chéo</td><td>Ống thép Ø48,3 mm hoặc cáp thép</td><td>Tối thiểu 2 giằng mỗi mặt hông và mặt sau</td><td>6–8 thanh</td><td>Kẹp bằng khớp xoay, bắt buộc để chống lắc khi có gió.</td></tr>
+<tr><td>Vải banner</td><td>Vải voan hoặc polyester nhẹ, in màu pastel, chống UV</td><td>Mỗi tấm khoảng 1,6 × 2,1 m, viền may luồn thanh</td><td>12 tấm (1 tấm mỗi ô vuông) + 1 tấm treo hông</td><td>Mỗi tầng có 2 tấm đối diện nhau trong mỗi nhịp, nghiêng từ thanh ngoài lên thanh giữa tạo hình mái chữ A. Luồn thanh nhôm ở mép trên và dưới, cột vào thanh ngang bằng dây hoặc móc nhựa.</td></tr>
+<tr><td>Quầy bar</td><td>Khung gỗ, ốp gỗ công nghiệp chống ẩm</td><td>3,2 × 0,7 × 1,05 m</td><td>1 quầy</td><td>Đặt độc lập trên bục, cố định vào tường gạch.</td></tr>
+<tr><td>Tường ốp gạch trắng</td><td>Khung thép hộp, gạch hoặc tấm ốp trắng</td><td>Cao 2,5 m, hai mặt hông và mặt sau</td><td>3 mảng</td><td>Nằm trong khung vuông dưới, dựng sau khi cố định khung, chừa khoảng hở 0,4 m dưới thanh ngang cao 2,9 m.</td></tr>
+<tr><td>Cờ đuôi nheo và đèn dây</td><td>Vải, dây đèn LED</td><td>Dây kéo ngang ở cao độ khoảng 2,9 m</td><td>2–3 dây</td><td>Móc vào cột, không kéo quá căng.</td></tr>
+</tbody></table></div>
+<p class="note">Số lượng là ước tính từ mô hình 3 nhịp × 2 tầng. Cần kỹ sư kết cấu kiểm tra tải gió trước khi thi công ngoài trời ở độ cao 5,8 m.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+var cv=document.getElementById('c'),st=document.getElementById('stage');
+var R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+var S=new THREE.Scene(),C=new THREE.PerspectiveCamera(40,1,.1,100);
+S.add(new THREE.HemisphereLight(0xffffff,0x9aa8a2,.85));
+var L=new THREE.DirectionalLight(0xffffff,.7);L.position.set(6,10,8);S.add(L);
+var W=5,D=3,H=5.8,LV=[2.9,4.35,5.8],XS=[0,W/3,2*W/3,W],ZS=[0,D];
+var G={plat:new THREE.Group(),base:new THREE.Group(),frame:new THREE.Group(),ban:new THREE.Group()};
+var root=new THREE.Group();root.position.set(-W/2,0,-D/2);S.add(root);
+for(var k in G)root.add(G[k]);
+var mTube=new THREE.MeshStandardMaterial({color:0x45322e,roughness:.45,metalness:.3});
+var mCup=new THREE.MeshStandardMaterial({color:0xb08a3e,roughness:.4,metalness:.7});
+function tube(a,b,r,m,g){var d=new THREE.Vector3().subVectors(b,a),l=d.length();
+var o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,12),m);
+o.position.copy(a).add(b).multiplyScalar(.5);
+o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());g.add(o);}
+function box(w,h,d,c,x,y,z,g){var o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:c,roughness:.8}));o.position.set(x,y,z);g.add(o);return o;}
+function V(x,y,z){return new THREE.Vector3(x,y,z);}
+box(W+.6,.1,D+.6,0xd9d6cf,W/2,-.05,D/2,G.plat);
+XS.forEach(function(x){ZS.forEach(function(z){
+tube(V(x,0,z),V(x,H,z),.024,mTube,G.frame);
+box(.15,.01,.15,0x7d8a86,x,.005,z,G.frame);
+LV.forEach(function(y){box(.07,.07,.07,0xb08a3e,x,y,z,G.frame);});});});
+LV.forEach(function(y){
+XS.forEach(function(x){tube(V(x,y,0),V(x,y,D),.024,mTube,G.frame);});
+[0,D/2,D].forEach(function(z){tube(V(0,y,z),V(W,y,z),.024,mTube,G.frame);});
+XS.forEach(function(x){ZS.forEach(function(z){var c=new THREE.Mesh(new THREE.CylinderGeometry(.038,.038,.05,10),mCup);c.position.set(x,y,z);G.frame.add(c);});});});
+tube(V(0,LV[0],D),V(XS[1],LV[2],D),.015,mTube,G.frame);
+tube(V(W,LV[0],D),V(XS[2],LV[2],D),.015,mTube,G.frame);
+XS.forEach(function(x){tube(V(x,LV[0],D/2),V(x,H,D/2),.024,mTube,G.frame);LV.forEach(function(y){box(.07,.07,.07,0xb08a3e,x,y,D/2,G.frame);});});
+// base: tường gạch trắng + quầy gỗ
+box(W,2.5,.1,0xf4f4f0,W/2,1.25,D-.05,G.base);
+box(.1,2.5,D,0xf4f4f0,.05,1.25,D/2,G.base);
+box(.1,2.5,D,0xf4f4f0,W-.05,1.25,D/2,G.base);
+box(3.2,1.05,.7,0xb9814f,W/2,.525,1.6,G.base);
+box(3.3,.05,.8,0xe8e2d6,W/2,1.07,1.6,G.base);
+// banner
+var pal=[0xc9a8f0,0xf6e08a,0xa9e2c8,0xd8c4f5,0xf9e9a6,0xbfe9d6];
+var bm=function(c){return new THREE.MeshStandardMaterial({color:c,transparent:true,opacity:.82,side:THREE.DoubleSide,roughness:.9});};
+var n=0;
+for(var i=0;i<3;i++)for(var t=0;t<2;t++)for(var s=0;s<2;s++){
+var x0=XS[i]+.06,x1=XS[i+1]-.06,y0=LV[t]+.05,y1=LV[t+1]-.05,flip=s;
+var za=s*D/2+(flip?D/2:0),zb=s*D/2+(flip?0:D/2);
+var gm=new THREE.BufferGeometry();
+gm.setAttribute('position',new THREE.Float32BufferAttribute([x0,y0,za,x1,y0,za,x1,y1,zb,x0,y1,zb],3));
+gm.setIndex([0,1,2,0,2,3]);gm.computeVertexNormals();
+G.ban.add(new THREE.Mesh(gm,bm(pal[n++%pal.length])));}
+// banner đứng mặt hông
+var side=new THREE.Mesh(new THREE.PlaneGeometry(1.1,2.6),bm(0xc9a8f0));
+side.rotation.y=Math.PI/2;side.position.set(W+.08,4.3,D*.5);G.ban.add(side);
+
+// ---- kích thước (lớp chú thích) ----
+var DIM=new THREE.Group();root.add(DIM);
+// mỗi nhóm kích thước có thể bật/tắt riêng; mặc định chỉ bật "Tổng thể"
+var vis={tong:true,tang:false,nhip:false,quay:false,hong:false,ong:false},labels=[];
+var segsBy={tong:[],tang:[],nhip:[],quay:[],hong:[],ong:[]},grp={};
+Object.keys(vis).forEach(function(k){grp[k]=new THREE.Group();DIM.add(grp[k]);});
+var acc=(getComputedStyle(document.documentElement).getPropertyValue('--acc')||'').trim()||'#2aa58a';
+var dimMat=new THREE.LineBasicMaterial({color:acc,transparent:true,opacity:.95,depthTest:false});
+function addSeg(a,b,g){segsBy[g].push(a.x,a.y,a.z,b.x,b.y,b.z);}
+function lab(p,txt,g){var el=document.createElement('div');el.className='dl';el.textContent=txt;st.appendChild(el);labels.push({p:p,el:el,g:g});}
+// dim(a,b,off,txt,g): đoạn kích thước từ a tới b, đẩy ra một khoảng off
+function dim(a,b,off,txt,g){
+var a2=a.clone().add(off),b2=b.clone().add(off),u=off.clone().normalize(),dir=b2.clone().sub(a2).normalize();
+var tk=dir.clone().add(u).normalize().multiplyScalar(.12);
+addSeg(a,a2,g);addSeg(b,b2,g);addSeg(a2,b2,g);
+addSeg(a2.clone().sub(tk),a2.clone().add(tk),g);addSeg(b2.clone().sub(tk),b2.clone().add(tk),g);
+lab(a2.clone().add(b2).multiplyScalar(.5),txt,g);}
+// tổng thể
+dim(V(0,0,0),V(W,0,0),V(0,0,-1),'Dài 5 m','tong');
+dim(V(W,0,0),V(W,0,D),V(1,0,0),'Rộng 3 m','tong');
+dim(V(0,0,0),V(0,H,0),V(-1.3,0,0),'Cao 5,8 m','tong');
+// cao độ từng tầng
+dim(V(0,0,0),V(0,LV[0],0),V(-.6,0,0),'2,9 m','tang');
+dim(V(0,LV[0],0),V(0,LV[1],0),V(-.6,0,0),'1,45 m','tang');
+dim(V(0,LV[1],0),V(0,LV[2],0),V(-.6,0,0),'1,45 m','tang');
+// chiều rộng từng nhịp (ô)
+for(var i2=0;i2<3;i2++) dim(V(XS[i2],H,0),V(XS[i2+1],H,0),V(0,.6,0),'1,67 m','nhip');
+// quầy bar và tường
+dim(V(W/2-1.6,0,1.95),V(W/2+1.6,0,1.95),V(0,0,.9),'Quầy 3,2 m','quay');
+dim(V(W/2+1.6,0,1.95),V(W/2+1.6,1.05,1.95),V(.5,0,0),'1,05 m','quay');
+lab(V(W/2,2.5,D+.3),'Tường ốp gạch cao 2,5 m','quay');
+lab(V(W+.08,4.3,D*.5),'Tấm hông 1,1 × 2,6 m','hong');
+lab(V(W,LV[1],0),'Ống thép Ø48,3 mm','ong');
+Object.keys(vis).forEach(function(k){
+var geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(segsBy[k],3));
+grp[k].add(new THREE.LineSegments(geo,dimMat));grp[k].visible=vis[k];});
+
+// orbit
+var th=.8,ph=1.15,rad=13,tt=null,auto=true,drag=false,px=0,py=0,ex=false,tgt=new THREE.Vector3(0,2.7,0);
+var views={iso:[.8,1.15],front:[0,1.5],side:[Math.PI/2,1.5],back:[Math.PI,1.5],top:[.0,.05]};
+function size(){var w=st.clientWidth,h=st.clientHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix();rad=w/h<.9?18:13;}
+addEventListener('resize',size);size();
+cv.addEventListener('pointerdown',function(e){drag=true;auto=false;tt=null;sync();px=e.clientX;py=e.clientY;cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',function(e){if(!drag)return;th-=(e.clientX-px)*.008;ph=Math.min(Math.max(ph-(e.clientY-py)*.008,.05),1.6);px=e.clientX;py=e.clientY;});
+cv.addEventListener('pointerup',function(){drag=false;});
+cv.addEventListener('wheel',function(e){e.preventDefault();rad=Math.min(Math.max(rad+e.deltaY*.01,6),26);},{passive:false});
+function sync(){document.querySelector('[data-a=auto]').classList.toggle('on',auto);}
+document.getElementById('bar').addEventListener('click',function(e){
+var b=e.target.closest('button');if(!b)return;
+if(b.dataset.a==='auto'){auto=!auto;tt=null;sync();}
+else if(b.dataset.a==='explode'){ex=!ex;b.classList.toggle('on',ex);}
+else if(b.dataset.d==='all'){var anyOff=Object.keys(vis).some(function(k){return !vis[k];});Object.keys(vis).forEach(function(k){setGroup(k,anyOff);});b.classList.toggle('on',anyOff);}
+else if(b.dataset.d){setGroup(b.dataset.d,!vis[b.dataset.d]);}
+else if(b.dataset.v){auto=false;sync();tt=views[b.dataset.v];}});
+// đổi màu khung: nâu RAL 8017 hoặc xanh mint
+var FRAME_COLORS={brown:0x44322d,green:0x5fcdb0};
+document.getElementById('colors').addEventListener('click',function(e){
+var b=e.target.closest('button');if(!b||!FRAME_COLORS[b.dataset.c])return;
+mTube.color.set(FRAME_COLORS[b.dataset.c]);
+Array.prototype.forEach.call(document.querySelectorAll('[data-c]'),function(x){x.classList.toggle('on',x===b);});});
+var off={plat:[0,-.8],base:[0,0],frame:[0,1.0],ban:[0,2.4]},reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// đặt nhãn kích thước đúng vị trí trên màn hình
+function setGroup(k,on){vis[k]=on;var bt=document.querySelector('[data-d='+k+']');if(bt)bt.classList.toggle('on',on);}
+function place(ex){var w=st.clientWidth,h=st.clientHeight;
+for(var j=0;j<labels.length;j++){var Lb=labels[j],v=Lb.p.clone().applyMatrix4(root.matrixWorld).project(C);
+Lb.el.style.left=((v.x+1)/2*w).toFixed(1)+'px';
+Lb.el.style.top=((1-v.y)/2*h).toFixed(1)+'px';
+Lb.el.style.opacity=(!ex&&vis[Lb.g]&&v.z<1)?'1':'0';}}
+function loop(){
+if(auto&&!reduce)th+=.006;
+if(tt){var d=tt[0]-th;d=Math.atan2(Math.sin(d),Math.cos(d));th+=d*.1;ph+=(tt[1]-ph)*.1;}
+for(var k in G){G[k].position.y+=((ex?off[k][1]:0)-G[k].position.y)*.1;}
+tgt.y=2.7+(ex?.9:0);
+C.position.set(tgt.x+rad*Math.sin(ph)*Math.sin(th),tgt.y+rad*Math.cos(ph),tgt.z+rad*Math.sin(ph)*Math.cos(th));
+C.lookAt(tgt);
+// kích thước chỉ hiện khi không ở chế độ tách lớp (vị trí nhãn sẽ lệch khi tách)
+Object.keys(vis).forEach(function(k){grp[k].visible=vis[k]&&!ex;});
+R.render(S,C);place(ex);requestAnimationFrame(loop);}
+loop();
+})();
+</script>
+</body>
+</html>
