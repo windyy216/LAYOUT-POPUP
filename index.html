@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chỉnh layout chợ trong nhà Helio</title>
+<title>Chỉnh layout gian hàng</title>
 <style>
 :root{
   --bg:#f6f5f2; --panel:#ffffff; --ink:#1d1d1f; --mute:#6b6b70; --line:#e3e1dc;
@@ -67,7 +67,7 @@ select,input[type=text],input[type=number]{width:100%;font:inherit;padding:6px 8
 <body>
 <div id="app">
 <header>
-  <h1>Layout chợ trong nhà · Helio</h1>
+  <h1 id="appTitle">Chỉnh layout gian hàng</h1>
   <button class="btn" id="bUndo" title="Hoàn tác (Ctrl+Z)">↶ Hoàn tác</button>
   <button class="btn" id="bRedo" title="Làm lại (Ctrl+Y)">↷ Làm lại</button>
   <span class="sep"></span>
@@ -91,11 +91,11 @@ select,input[type=text],input[type=number]{width:100%;font:inherit;padding:6px 8
   <label class="f">Nhóm ngành của gian mới</label>
   <select id="addCat"></select>
   <div class="pal" style="margin-top:8px">
-    <button class="btn primary" data-add="booth">＋ Gian 1,5 × 2 m (nhóm đã chọn)</button>
+    <button class="btn primary" data-add="booth" id="bAddBooth">＋ Gian chuẩn (nhóm đã chọn)</button>
     <div class="row2"><div><label class="f">Ngang (m)</label><input type="number" id="cW" step="0.1" min="0.5" value="3"></div>
     <div><label class="f">Sâu (m)</label><input type="number" id="cH" step="0.1" min="0.5" value="2"></div></div>
     <button class="btn" data-add="custom">＋ Gian tự chọn kích thước</button>
-    <button class="btn" data-add="big"><span class="sw" style="background:#C48C00"></span>Gian lớn 3,5 × 3 m</button>
+    <button class="btn" data-add="big" id="bAddBig"><span class="sw" style="background:#C48C00"></span>Gian lớn</button>
     <button class="btn" data-add="decor"><span class="sw" style="background:#0E93A0;border-radius:50%"></span>Điểm check-in / decor</button>
   </div>
   <h2 style="margin-top:16px">Rào quần áo</h2>
@@ -150,6 +150,12 @@ select,input[type=text],input[type=number]{width:100%;font:inherit;padding:6px 8
   <div id="props"><p class="muted">Chưa chọn ô nào.</p></div>
   <h2>Đếm gian hàng</h2>
   <div id="counts"></div>
+  <h2>Nhóm ngành &amp; màu</h2>
+  <div id="catList"></div>
+  <div class="row2" style="margin-top:8px"><div><label class="f">Mã (2–3 chữ)</label><input type="text" id="ncCode" maxlength="3" placeholder="VD: HO"></div>
+  <div><label class="f">Màu</label><input type="color" id="ncColor" value="#2a9d8f" style="width:100%;height:34px;border:1px solid var(--line);border-radius:7px;background:#fff"></div></div>
+  <label class="f">Tên nhóm</label><input type="text" id="ncName" placeholder="VD: Hoa & quà tặng">
+  <button class="btn" id="bAddCat" style="width:100%;margin-top:8px;justify-content:center">＋ Thêm nhóm ngành</button>
   <div id="warn"></div>
 </aside>
 </div>
@@ -161,12 +167,10 @@ select,input[type=text],input[type=number]{width:100%;font:inherit;padding:6px 8
 
 <script>
 (() => {
-const CATS = {
-  LN:{n:'Lưu niệm độc đáo',c:'#F37427'}, TT:{n:'Thời trang, secondhand',c:'#D62365'},
-  DA:{n:'Đồ ăn mang về',c:'#228C46'}, KG:{n:'Ký gửi lưu niệm',c:'#6C3E16'},
-  TG:{n:'Dịch vụ tương tác',c:'#623294'}, GM:{n:'Game / PR',c:'#1E5CB7'},
-  GL:{n:'Gian lớn',c:'#C48C00'}, DC:{n:'Check-in / decor',c:'#0E93A0'}, RK:{n:'Rào quần áo',c:'#5b6270'}
-};
+// Nhóm hệ thống luôn có; nhóm ngành của từng dự án đọc từ layout_data.json (cats) hoặc bản đã lưu.
+const SYS_CATS = { GL:{n:'Gian lớn',c:'#C48C00'}, DC:{n:'Check-in / decor',c:'#0E93A0'}, RK:{n:'Rào quần áo',c:'#5b6270'} };
+let CATS = {...SYS_CATS};
+let CFG = {};
 const TYPES = {
   booth:{w:1.5,h:2,cat:null,unit:'gian'},
   table:{w:2,h:1,cat:null,unit:'bàn'}, shelf:{w:2,h:1.5,cat:null,unit:'bàn'},
@@ -176,7 +180,8 @@ const TYPES = {
 };
 const FACES = ['N','E','S','W'];
 const FACE_VI = {N:'Hướng lên (Bắc)',E:'Hướng phải (Đông)',S:'Hướng xuống (Nam)',W:'Hướng trái (Tây)'};
-const SNAP = 0.1, DOC = 'layout/v3', LSKEY = 'helio-layout-v3';
+const SNAP = 0.1;
+let DOC = 'layout/main', LSKEY = 'layout-editor';
 const NS = 'http://www.w3.org/2000/svg';
 
 const $ = id => document.getElementById(id);
@@ -215,7 +220,7 @@ function zoomAt(f, cx, cy){
   const k = nw / view.w; view.x = p.x - (p.x - view.x)*k; view.y = p.y - (p.y - view.y)*k;
   view.w = nw; view.h *= k; applyView();
 }
-function fit(){ view = {x:-1, y:12, w:PLAN.W*0.8, h:PLAN.H*0.86}; applyView(); }
+function fit(){ const f = CFG.view; view = f ? {...f} : {x:0, y:0, w:PLAN.W, h:PLAN.H}; applyView(); }
 
 /* ---------------- rendering ---------------- */
 function frontRect(it, d){ // strip of depth d along the front side
@@ -351,7 +356,7 @@ function render(){
     if (bad.has(it.id)) el('rect', {x:it.x-0.08, y:it.y-0.08, width:it.w+0.16, height:it.h+0.16, fill:'none', stroke:'#c62f2f', 'stroke-width':0.1, 'stroke-dasharray':'0.3 0.18'}, g);
     if (sel.has(it.id)) el('rect', {x:it.x-0.2, y:it.y-0.2, width:it.w+0.4, height:it.h+0.4, fill:'rgba(11,125,140,.08)', stroke:'#0b7d8c', 'stroke-width':0.12, rx:0.1}, g);
   }
-  renderRoutes(); renderDims(); renderMeasure(); renderCounts(bad); renderProps(); renderLegend();
+  renderRoutes(); renderDims(); renderMeasure(); renderCounts(bad); renderCatList(); renderProps(); renderLegend();
   $('bUndo').disabled = !hist.length; $('bRedo').disabled = !fut.length;
   ['bRot','bFace','bDup','bDel'].forEach(b => $(b).disabled = !sel.size);
 }
@@ -480,9 +485,10 @@ function renderCounts(bad){
 function renderLegend(){
   gLegend.textContent = '';
   const {t, total, A, racks, rackLen} = tally();
-  const x0 = 8.6, y0 = 52.6; let y = y0;
+  const L = CFG.legend; if (!L) return;
+  const x0 = L.x, y0 = L.y; let y = y0;
   const tx = (x, y, s, size, w, fill) => { const e = el('text', {x, y, 'font-size':size, 'font-weight':w||400, fill:fill||'#1d1d1f', 'font-family':'Arial, Helvetica, sans-serif'}, gLegend); e.textContent = s; return e; };
-  tx(x0, y+1, 'BỐ CỤC CHỢ TRONG NHÀ', 1.15, 700); y += 2.6;
+  tx(x0, y+1, L.title || 'BỐ CỤC GIAN HÀNG', 1.15, 700); y += 2.6;
   for (const k of Object.keys(CATS)){ if (k==='DC' || k==='RK') continue;
     el('rect', {x:x0, y:y-0.85, width:1.8, height:1.1, fill:CATS[k].c}, gLegend);
     tx(x0+2.5, y, `${CATS[k].n} · ${t[k]||0} ${unitOf(k)}`, 0.85, 700); y += 1.75; }
@@ -492,8 +498,9 @@ function renderLegend(){
   tx(x0+2.5, y, 'Vị trí A – giá cao: đầu dãy, đối diện cổng, quanh check-in', 0.7); y += 1.5;
   el('line', {x1:x0, y1:y-0.3, x2:x0+1.8, y2:y-0.3, stroke:'#00a0b0', 'stroke-width':0.26, 'stroke-dasharray':'0.5 0.3'}, gLegend);
   tx(x0+2.5, y, 'Luồng khách chính', 0.7); y += 1.5;
-  tx(x0, y, '1 gian = 1,5 m ngang × 2 m sâu (bàn + chỗ đứng + ghế)', 0.7, 400, '#555'); y += 1.2;
-  tx(x0, y, 'Tỉ lệ theo mốc 7,06 m giữa 2 cột ở sảnh (nét đứt đỏ)', 0.7, 400, '#c62f2f');
+  const M = CFG.module || {w:1.5, h:2};
+  tx(x0, y, `1 gian = ${fmt(M.w)} m ngang × ${fmt(M.h)} m sâu (bàn + chỗ đứng + ghế)`, 0.7, 400, '#555'); y += 1.2;
+  if (REF) tx(x0, y, `Tỉ lệ theo mốc ${REF[2].toLocaleString('vi-VN')} m đo thực tế (nét đứt đỏ)`, 0.7, 400, '#c62f2f');
 }
 
 function renderProps(){
@@ -529,15 +536,19 @@ function renderProps(){
 }
 
 /* ---------------- history & saving ---------------- */
-function pushHist(){ hist.push(JSON.stringify(items)); if (hist.length > 100) hist.shift(); fut = []; }
-function undo(){ if (!hist.length) return; fut.push(JSON.stringify(items)); items = JSON.parse(hist.pop()); pruneSel(); changed(); }
-function redo(){ if (!fut.length) return; hist.push(JSON.stringify(items)); items = JSON.parse(fut.pop()); pruneSel(); changed(); }
+function stateStr(){ return JSON.stringify({items, cats:projCats()}); }
+function loadState(str){ const o = JSON.parse(str); if (Array.isArray(o)) { items = o; return; } items = o.items; setCats(o.cats); }
+function projCats(){ const o = {}; for (const k in CATS) if (!SYS_CATS[k]) o[k] = CATS[k]; return o; }
+function setCats(c){ CATS = {...(c||{}), ...SYS_CATS}; refreshCatSelect(); }
+function pushHist(){ hist.push(stateStr()); if (hist.length > 100) hist.shift(); fut = []; }
+function undo(){ if (!hist.length) return; fut.push(stateStr()); loadState(hist.pop()); pruneSel(); changed(); }
+function redo(){ if (!fut.length) return; hist.push(stateStr()); loadState(fut.pop()); pruneSel(); changed(); }
 function pruneSel(){ const ids = new Set(items.map(i => i.id)); for (const s of [...sel]) if (!ids.has(s)) sel.delete(s); }
 
 function setStatus(t, cls){ const s = $('status'); s.textContent = t; s.className = cls || ''; }
 function changed(){
   render();
-  try { localStorage.setItem(LSKEY, JSON.stringify(items)); } catch(e){}
+  try { localStorage.setItem(LSKEY, stateStr()); } catch(e){}
   clearTimeout(saveTimer);
   if (db && dbWritable){ setStatus('Chưa lưu…'); saveTimer = setTimeout(saveNow, 1200); }
   else setStatus(db ? 'Chỉ lưu trên máy này' : 'Đã lưu trên máy này', '');
@@ -547,7 +558,7 @@ async function saveNow(){
   if (saving){ pendingSave = true; return; }
   saving = true; setStatus('Đang lưu…');
   try {
-    await db.doc(DOC).set({items: clone(items), updatedAt: new Date().toISOString()});
+    await db.doc(DOC).set({items: clone(items), cats: projCats(), updatedAt: new Date().toISOString()});
     const t = new Date(); setStatus(`Đã lưu lúc ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`, 'ok');
   } catch(e){
     if (e && e.code === 'invalid_argument'){ dbWritable = false; setStatus('Bạn chỉ có quyền xem – không lưu được', 'err'); }
@@ -619,7 +630,7 @@ svg.addEventListener('pointerdown', e => {
     const id = g.getAttribute('data-id');
     if (e.shiftKey || e.ctrlKey || e.metaKey){ sel.has(id) ? sel.delete(id) : sel.add(id); render(); return; }
     if (!sel.has(id)){ sel = new Set([id]); render(); }
-    drag = {mode:'move', p0:p, start: selected().map(i => ({it:i, x:i.x, y:i.y})), moved:false, snapshot:JSON.stringify(items)};
+    drag = {mode:'move', p0:p, start: selected().map(i => ({it:i, x:i.x, y:i.y})), moved:false, snapshot:stateStr()};
   } else if (e.shiftKey){
     drag = {mode:'box', p0:p};
   } else {
@@ -695,12 +706,37 @@ $('bRenum').onclick = async () => { if (await confirmBox('Đánh số lại tấ
 $('bRoute').onclick = e => { showRoute = !showRoute; e.currentTarget.classList.toggle('on', showRoute); render(); };
 $('bDims').onclick = e => { showDims = !showDims; e.currentTarget.classList.toggle('on', showDims); render(); };
 $('bMeasure').onclick = e => { showMeasure = !showMeasure; e.currentTarget.classList.toggle('on', showMeasure); render(); };
-$('bReset').onclick = async () => { if (await confirmBox('Quay về bản layout gốc (gian 1,5 × 2 m)? Những thay đổi hiện tại sẽ mất, nhưng vẫn bấm Hoàn tác được.')){ pushHist(); items = clone(original); sel.clear(); changed(); } };
+$('bReset').onclick = async () => { if (await confirmBox('Quay về bản layout gốc? Những thay đổi hiện tại sẽ mất, nhưng vẫn bấm Hoàn tác được.')){ pushHist(); items = clone(original); setCats(clone(CFG.cats||{})); sel.clear(); changed(); } };
 $('zIn').onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(1/1.3, r.left+r.width/2, r.top+r.height/2); };
 $('zOut').onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(1.3, r.left+r.width/2, r.top+r.height/2); };
 $('zFit').onclick = fit;
 document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => addItem(b.dataset.add));
-$('addCat').innerHTML = ['LN','TT','DA','KG','TG','GM','GL'].map(k => `<option value="${k}">${k} – ${CATS[k].n}</option>`).join('');
+function refreshCatSelect(){
+  const cur = $('addCat').value;
+  $('addCat').innerHTML = Object.keys(CATS).filter(k => k!=='DC' && k!=='RK' && k!=='GL').map(k => `<option value="${k}">${k} – ${CATS[k].n}</option>`).join('');
+  if (CATS[cur]) $('addCat').value = cur;
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function renderCatList(){
+  const {t} = tally(); let h = '';
+  for (const k of Object.keys(CATS)){ if (k==='DC' || k==='RK') continue;
+    const n = items.filter(i => i.cat===k).length;
+    h += `<div class="cnt" style="gap:6px"><input type="color" data-cc="${k}" value="${CATS[k].c}" style="width:26px;height:24px;border:0;padding:0;background:none;flex:none">
+      <input type="text" data-cn="${k}" value="${esc(CATS[k].n)}" style="flex:1;min-width:0;padding:3px 6px">
+      <span class="muted" style="flex:none">${k}</span>
+      ${SYS_CATS[k] ? '' : `<button class="btn danger" data-cd="${k}" title="${n ? 'Còn '+n+' ô thuộc nhóm này' : 'Xóa nhóm'}" style="padding:2px 7px" ${n?'disabled':''}>✕</button>`}</div>`; }
+  $('catList').innerHTML = h;
+  document.querySelectorAll('[data-cc]').forEach(e => e.onchange = ev => { pushHist(); CATS[e.dataset.cc] = {...CATS[e.dataset.cc], c:ev.target.value}; changed(); });
+  document.querySelectorAll('[data-cn]').forEach(e => e.onchange = ev => { const v = ev.target.value.trim(); if (!v) return; pushHist(); CATS[e.dataset.cn] = {...CATS[e.dataset.cn], n:v}; refreshCatSelect(); changed(); });
+  document.querySelectorAll('[data-cd]').forEach(e => e.onclick = () => { const k = e.dataset.cd; if (items.some(i => i.cat===k)) return; pushHist(); delete CATS[k]; refreshCatSelect(); changed(); });
+}
+$('bAddCat').onclick = () => {
+  const code = $('ncCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,''), name = $('ncName').value.trim();
+  if (!code || !name){ setStatus('Nhập mã và tên nhóm', 'err'); return; }
+  if (CATS[code]){ setStatus('Mã nhóm đã có', 'err'); return; }
+  pushHist(); CATS = {...projCats(), [code]:{n:name, c:$('ncColor').value}, ...SYS_CATS};
+  refreshCatSelect(); $('addCat').value = code; $('ncCode').value = ''; $('ncName').value = ''; changed();
+};
 window.addEventListener('resize', applyView);
 
 /* ---------------- export PNG ---------------- */
@@ -738,11 +774,21 @@ $('bPng').onclick = async () => {
 /* ---------------- boot ---------------- */
 async function boot(){
   const data = await (await fetch('layout_data.json')).json();
-  PLAN = {W:data.W, H:data.H}; routes = data.routes; REF = data.ref || null;
-  original = data.items.map(i => ({id:uid(), ...i}));
+  CFG = data;
+  PLAN = {W:data.W, H:data.H}; routes = data.routes || []; REF = data.ref || null;
+  DOC = data.docPath || DOC; LSKEY = data.storageKey || ('layout-editor:' + DOC);
+  if (data.title){ document.title = data.title; $('appTitle').textContent = data.title; }
+  const M = data.module || {w:1.5, h:2}, B = data.big || {w:3.5, h:3};
+  TYPES.booth = {...TYPES.booth, w:M.w, h:M.h}; TYPES.big = {...TYPES.big, w:B.w, h:B.h};
+  $('bAddBooth').textContent = `＋ Gian ${fmt(M.w)} × ${fmt(M.h)} m (nhóm đã chọn)`;
+  $('bAddBig').lastChild.textContent = `Gian lớn ${fmt(B.w)} × ${fmt(B.h)} m`;
+  $('cW').value = M.w; $('cH').value = M.h;
+  setCats(clone(data.cats || {}));
+  original = (data.items || []).map(i => ({id:uid(), ...i}));
   const bg = $('bgimg'); bg.setAttribute('href', 'base_plan.jpg'); bg.setAttribute('width', PLAN.W); bg.setAttribute('height', PLAN.H);
-  let local = null; try { local = JSON.parse(localStorage.getItem(LSKEY) || 'null'); } catch(e){}
-  items = Array.isArray(local) && local.length ? local : clone(original);
+  let local = null; try { local = localStorage.getItem(LSKEY); } catch(e){}
+  items = clone(original);
+  if (local){ try { loadState(local); } catch(e){ items = clone(original); } }
   fit(); render(); setStatus('Đang kết nối…');
 
   const claude = window.claude;
@@ -760,8 +806,10 @@ async function boot(){
     const snap = await db.doc(DOC).get(); clearTimeout(timer);
     const body = snap.exists ? snap.data() : null;
     if (body && Array.isArray(body.items) && body.items.length){
-      items = clone(body.items).map(i => ({...i, id: i.id || uid()})); sel.clear(); render();
-      try { localStorage.setItem(LSKEY, JSON.stringify(items)); } catch(e){}
+      items = clone(body.items).map(i => ({...i, id: i.id || uid()}));
+      if (body.cats && typeof body.cats === 'object') setCats(clone(body.cats));
+      sel.clear(); render();
+      try { localStorage.setItem(LSKEY, stateStr()); } catch(e){}
       setStatus(dbWritable ? 'Đã tải bản đã lưu' : 'Chỉ xem – không có quyền sửa', dbWritable ? 'ok' : '');
     } else if (dbWritable) { await saveNow(); }
     else setStatus('Chỉ xem');
