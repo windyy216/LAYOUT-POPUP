@@ -74,6 +74,8 @@ select,input[type=text],input[type=number]{width:100%;font:inherit;padding:6px 8
   <button class="btn" id="bRot" title="Xoay 90° (R)">⟳ Xoay</button>
   <button class="btn" id="bFace" title="Đổi mặt tiền (F)">⇄ Đổi mặt tiền</button>
   <button class="btn" id="bDup" title="Nhân bản (Ctrl+D)">⧉ Nhân bản</button>
+  <button class="btn" id="bMerge" title="Gộp các ô đang chọn thành 1 ô lớn (G)">⊞ Gộp ô</button>
+  <button class="btn" id="bSplit" title="Tách ô lớn về các gian chuẩn">⊟ Tách ô</button>
   <button class="btn danger" id="bDel" title="Xóa (Delete)">✕ Xóa</button>
   <span class="sep"></span>
   <button class="btn on" id="bRoute">Luồng khách</button>
@@ -113,7 +115,8 @@ select,input[type=text],input[type=number]{width:100%;font:inherit;padding:6px 8
     Shift + kéo nền: chọn cả vùng<br>
     Kéo nền: dời bản vẽ · Lăn chuột: phóng to<br>
     Phím mũi tên: dịch 10 cm (Shift: 50 cm)<br>
-    Delete: xóa · R: xoay · F: đổi mặt tiền
+    Delete: xóa · R: xoay · F: đổi mặt tiền<br>
+    Chọn 2 ô trở lên + G (hoặc nút Gộp ô): gộp thành 1 ô lớn
   </div>
 </aside>
 
@@ -359,6 +362,8 @@ function render(){
   renderRoutes(); renderDims(); renderMeasure(); renderCounts(bad); renderCatList(); renderProps(); renderLegend();
   $('bUndo').disabled = !hist.length; $('bRedo').disabled = !fut.length;
   ['bRot','bFace','bDup','bDel'].forEach(b => $(b).disabled = !sel.size);
+  $('bMerge').disabled = selected().filter(i => !isExtra(i)).length < 2;
+  $('bSplit').disabled = !selected().some(canSplit);
 }
 
 function renderRoutes(){
@@ -586,6 +591,48 @@ function nextLabel(cat){
   let n = 0; for (const it of items){ const m = (it.label||'').match(new RegExp('^'+cat+'(\\d+)$')); if (m) n = Math.max(n, +m[1]); }
   return cat + String(n+1).padStart(2,'0');
 }
+function mergeSel(){
+  const list = selected().filter(i => !isExtra(i));
+  if (list.length < 2){ setStatus('Chọn ít nhất 2 ô để gộp', 'err'); return; }
+  pushHist();
+  const x0 = Math.min(...list.map(i => i.x)), y0 = Math.min(...list.map(i => i.y));
+  const x1 = Math.max(...list.map(i => i.x + i.w)), y1 = Math.max(...list.map(i => i.y + i.h));
+  // nhóm, hướng: theo nhóm chiếm nhiều ô nhất; tên: ô đứng đầu theo thứ tự đọc
+  const cnt = {}; list.forEach(i => cnt[i.cat] = (cnt[i.cat]||0) + 1);
+  const cat = Object.keys(cnt).sort((a,b) => cnt[b]-cnt[a])[0];
+  const first = [...list].sort((a,b) => (a.y-b.y) || (a.x-b.x)).find(i => i.cat===cat);
+  const fc = {}; list.forEach(i => fc[i.face] = (fc[i.face]||0) + 1);
+  const face = Object.keys(fc).sort((a,b) => fc[b]-fc[a])[0];
+  const it = {id:uid(), type: list.some(i => i.type==='big') ? 'big' : 'booth', cat, face,
+    A: list.some(i => i.A), x:r1(x0), y:r1(y0), w:r1(x1-x0), h:r1(y1-y0), label:first.label,
+    merged: list.length};
+  const ids = new Set(list.map(i => i.id));
+  items = items.filter(i => !ids.has(i.id)); items.push(it);
+  sel = new Set([it.id]); changed();
+  setStatus(`Đã gộp ${list.length} ô thành 1 ô ${fmt(it.w)} × ${fmt(it.h)} m`, 'ok');
+}
+function canSplit(it){
+  if (isExtra(it) || it.type==='big') return false;
+  const M = CFG.module || {w:1.5, h:2};
+  const front = vertical(it) ? it.h : it.w;
+  return Math.round(front / M.w) >= 2;
+}
+function splitSel(){
+  const list = selected().filter(canSplit);
+  if (!list.length) return;
+  pushHist(); const M = CFG.module || {w:1.5, h:2}; const add = [];
+  for (const it of list){
+    const v = vertical(it), front = v ? it.h : it.w, n = Math.round(front / M.w), seg = r1(front / n);
+    items = items.filter(i => i.id !== it.id);
+    for (let k=0;k<n;k++){
+      const c = {...it, id:uid(), merged:undefined};
+      if (v){ c.y = r1(it.y + k*seg); c.h = seg; } else { c.x = r1(it.x + k*seg); c.w = seg; }
+      c.label = k===0 ? it.label : nextLabel(it.cat); c.A = k===0 ? it.A : false;
+      delete c.merged; items.push(c); add.push(c.id);
+    }
+  }
+  sel = new Set(add); changed();
+}
 function dupSel(){
   if (!sel.size) return; pushHist(); const add = [];
   for (const it of selected()){ const c = {...it, id:uid(), x:snap(it.x+0.5), y:snap(it.y+0.5)};
@@ -692,6 +739,7 @@ document.addEventListener('keydown', e => {
   if (mod && k === 'a'){ e.preventDefault(); sel = new Set(items.map(i=>i.id)); render(); return; }
   if (k === 'delete' || k === 'backspace'){ e.preventDefault(); delSel(); return; }
   if (k === 'r'){ rotSel(); return; }
+  if (k === 'g'){ mergeSel(); return; }
   if (k === 'f'){ faceSel(); return; }
   if (k === 'escape'){ sel.clear(); render(); return; }
   const arrows = {arrowleft:[-1,0], arrowright:[1,0], arrowup:[0,-1], arrowdown:[0,1]};
@@ -701,6 +749,7 @@ document.addEventListener('keydown', e => {
 
 /* ---------------- buttons ---------------- */
 $('bUndo').onclick = undo; $('bRedo').onclick = redo; $('bDel').onclick = delSel;
+$('bMerge').onclick = mergeSel; $('bSplit').onclick = splitSel;
 $('bRot').onclick = rotSel; $('bFace').onclick = faceSel; $('bDup').onclick = dupSel;
 $('bRenum').onclick = async () => { if (await confirmBox('Đánh số lại tất cả ô theo vị trí (từ trên xuống, trái sang phải) trong từng nhóm?')) renumber(); };
 $('bRoute').onclick = e => { showRoute = !showRoute; e.currentTarget.classList.toggle('on', showRoute); render(); };
