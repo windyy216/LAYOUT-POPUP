@@ -84,6 +84,7 @@ select,input[type=text],input[type=number]{width:100%;font:inherit;padding:6px 8
   <button class="btn" id="bRenum" title="Đánh số lại theo vị trí">Đánh số lại</button>
   <span class="sep"></span>
   <button class="btn primary" id="bPng">Tải ảnh PNG</button>
+  <button class="btn primary" id="bPdf">Tải PDF</button>
   <button class="btn" id="bReset">Về bản gốc</button>
   <span id="status">Đang tải…</span>
 </header>
@@ -790,33 +791,90 @@ window.addEventListener('resize', applyView);
 
 /* ---------------- export PNG ---------------- */
 let downloads = null;
+async function planCanvas(){
+  if (!bgDataURL){ const b = await (await fetch('base_plan.jpg')).blob();
+    bgDataURL = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); }
+  const keepSel = sel; sel = new Set(); const keepM = showMeasure; showMeasure = false; render();
+  const c = svg.cloneNode(true);
+  sel = keepSel; showMeasure = keepM; render();
+  const PXW = 2554, PXH = Math.round(PXW * PLAN.H / PLAN.W);
+  c.setAttribute('viewBox', `0 0 ${PLAN.W} ${PLAN.H}`); c.setAttribute('width', PXW); c.setAttribute('height', PXH);
+  c.querySelector('#bgimg').setAttribute('href', bgDataURL);
+  c.querySelector('#selbox').textContent = '';
+  const s = new XMLSerializer().serializeToString(c);
+  const url = URL.createObjectURL(new Blob([s], {type:'image/svg+xml'}));
+  const img = new Image();
+  await new Promise((ok, bad) => { img.onload = ok; img.onerror = bad; img.src = url; });
+  const cv = document.createElement('canvas'); cv.width = PXW; cv.height = PXH;
+  const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0,0,PXW,PXH); ctx.drawImage(img, 0, 0, PXW, PXH);
+  URL.revokeObjectURL(url);
+  return {cv, svgStr:s};
+}
+function fileStem(){
+  const d = new Date(), stamp = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+  const t = (CFG.title || 'layout').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D')
+    .toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  return `${t || 'layout'}-${stamp}`;
+}
 $('bPng').onclick = async () => {
   if (!downloads){ setStatus('Trang này chưa tải file được ở đây', 'err'); return; }
   setStatus('Đang tạo ảnh…');
   try {
-    if (!bgDataURL){ const b = await (await fetch('base_plan.jpg')).blob();
-      bgDataURL = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); }
-    const keepSel = sel; sel = new Set(); const keepM = showMeasure; showMeasure = false; render();
-    const c = svg.cloneNode(true);
-    sel = keepSel; showMeasure = keepM; render();
-    const PXW = 2554, PXH = Math.round(PXW * PLAN.H / PLAN.W);
-    c.setAttribute('viewBox', `0 0 ${PLAN.W} ${PLAN.H}`); c.setAttribute('width', PXW); c.setAttribute('height', PXH);
-    c.querySelector('#bgimg').setAttribute('href', bgDataURL);
-    c.querySelector('#selbox').textContent = '';
-    const s = new XMLSerializer().serializeToString(c);
-    const url = URL.createObjectURL(new Blob([s], {type:'image/svg+xml'}));
-    const img = new Image();
-    await new Promise((ok, bad) => { img.onload = ok; img.onerror = bad; img.src = url; });
-    const cv = document.createElement('canvas'); cv.width = PXW; cv.height = PXH;
-    const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0,0,PXW,PXH); ctx.drawImage(img, 0, 0, PXW, PXH);
-    URL.revokeObjectURL(url);
+    const {cv, svgStr} = await planCanvas();
     let blob = null; try { blob = await new Promise(r => cv.toBlob(r, 'image/png')); } catch(e){}
-    const d = new Date(), stamp = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
-    if (blob) await downloads.save({filename:`layout-cho-trong-nha-${stamp}.png`, data:blob});
-    else await downloads.save({filename:`layout-cho-trong-nha-${stamp}.svg`, data:s});
+    if (blob) await downloads.save({filename:`${fileStem()}.png`, data:blob});
+    else await downloads.save({filename:`${fileStem()}.svg`, data:svgStr});
     setStatus('Đã tải ảnh', 'ok');
   } catch(e){
     setStatus(e && e.code === 'declined' ? 'Đã hủy tải' : 'Tạo ảnh chưa được', e && e.code === 'declined' ? '' : 'err');
+  }
+};
+
+/* PDF 1 trang A3 dọc: tiêu đề + ngày + bảng đếm vẽ lên ảnh, ảnh nhúng dạng JPEG (không cần thư viện ngoài) */
+function makePdf(jpegBytes, imgW, imgH){
+  const PW = 842, PH = 1191, M = 24;                       // A3 dọc, đơn vị pt
+  const k = Math.min((PW - 2*M) / imgW, (PH - 2*M) / imgH);
+  const dw = imgW * k, dh = imgH * k, dx = (PW - dw) / 2, dy = (PH - dh) / 2;
+  const enc = new TextEncoder(), parts = [], offs = [];
+  let len = 0;
+  const push = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  push('%PDF-1.4\n');
+  const obj = (n, body) => { offs[n] = len; push(`${n} 0 obj\n`); body(); push('\nendobj\n'); };
+  const content = `q ${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${dx.toFixed(2)} ${dy.toFixed(2)} cm /Im0 Do Q`;
+  obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => push('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
+  obj(3, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`));
+  obj(4, () => { push(`<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`); push(jpegBytes); push('\nendstream'); });
+  obj(5, () => push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
+  const xref = len;
+  let x = 'xref\n0 6\n0000000000 65535 f \n';
+  for (let n = 1; n <= 5; n++) x += String(offs[n]).padStart(10, '0') + ' 00000 n \n';
+  push(x + `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  const out = new Uint8Array(len); let p = 0; for (const b of parts){ out.set(b, p); p += b.length; }
+  return out;
+}
+$('bPdf').onclick = async () => {
+  if (!downloads){ setStatus('Trang này chưa tải file được ở đây', 'err'); return; }
+  setStatus('Đang tạo PDF…');
+  try {
+    const {cv} = await planCanvas();
+    // thêm dải tiêu đề phía trên bản vẽ
+    const head = 150, out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height + head;
+    const g = out.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, out.width, out.height);
+    g.drawImage(cv, 0, head);
+    const {t, total, A} = tally(), d = new Date();
+    g.fillStyle = '#1d1d1f'; g.font = 'bold 56px Arial, Helvetica, sans-serif';
+    g.fillText(CFG.title || 'Layout gian hàng', 60, 80);
+    g.font = '32px Arial, Helvetica, sans-serif'; g.fillStyle = '#555';
+    const parts = Object.keys(CATS).filter(k => t[k]).map(k => `${CATS[k].n}: ${t[k]}`);
+    g.fillText(`Ngày ${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()} · Tổng ${total} gian · Vị trí A: ${A}` + (parts.length ? ' · ' + parts.join(' · ') : ''), 60, 128, out.width - 120);
+    const blob = await new Promise(r => out.toBlob(r, 'image/jpeg', 0.92));
+    const jpeg = new Uint8Array(await blob.arrayBuffer());
+    const pdf = makePdf(jpeg, out.width, out.height);
+    await downloads.save({filename:`${fileStem()}.pdf`, data:pdf});
+    setStatus('Đã tải PDF', 'ok');
+  } catch(e){
+    setStatus(e && e.code === 'declined' ? 'Đã hủy tải' : 'Tạo PDF chưa được', e && e.code === 'declined' ? '' : 'err');
   }
 };
 
@@ -842,7 +900,8 @@ async function boot(){
 
   const claude = window.claude;
   if (!claude || !claude.use){ setStatus('Đang lưu trên máy này'); return; }
-  claude.use('downloads').then(d => { downloads = d; if (!d) $('bPng').style.display = 'none'; }).catch(() => { $('bPng').style.display = 'none'; });
+  const hideDl = () => { $('bPng').style.display = 'none'; $('bPdf').style.display = 'none'; };
+  claude.use('downloads').then(d => { downloads = d; if (!d) hideDl(); }).catch(hideDl);
   try {
     const user = await claude.use('user');
     if (user && user.can){ try { const w = await user.can('data.write'); if (w === false) dbWritable = false; } catch(e){} }
