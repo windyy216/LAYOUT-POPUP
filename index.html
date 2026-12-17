@@ -110,6 +110,13 @@ select,input[type=text],input[type=number]{width:100%;font:inherit;padding:6px 8
   <button class="btn" data-add="rack" style="margin-top:8px"><span class="sw" style="background:#5b6270"></span>＋ Thêm rào quần áo</button>
   <p class="muted" style="margin-top:6px">Rào đặt chồng lên gian được (không báo lỗi chồng ô) và không tính vào số gian. Bấm R để xoay ngang/dọc.</p>
   <p class="muted" style="margin-top:12px">Ô mới hiện ở giữa màn hình. Kéo nó vào chỗ bạn muốn.</p>
+  <h2>Luồng khách</h2>
+  <div class="pal">
+    <button class="btn" id="bRouteEdit">✎ Sửa luồng khách</button>
+    <button class="btn" id="bRouteNew">＋ Vẽ luồng mới</button>
+    <button class="btn danger" id="bRouteDel">✕ Xóa luồng đang chọn</button>
+  </div>
+  <p class="muted" style="margin-top:6px">Khi sửa: kéo chấm tròn để dời điểm · bấm dấu + giữa đoạn để thêm điểm · bấm đúp vào chấm để xóa điểm · bấm vào đường để chọn. Khi vẽ: bấm từng điểm, bấm đúp hoặc Enter để xong, Esc để hủy. Giữ Shift để đi thẳng ngang/dọc.</p>
   <h2>Thao tác nhanh</h2>
   <div class="muted">
     Kéo ô: di chuyển (bắt lưới 10 cm)<br>
@@ -137,6 +144,7 @@ select,input[type=text],input[type=number]{width:100%;font:inherit;padding:6px 8
       <g id="legend"></g>
       <g id="routes"></g>
       <g id="items"></g>
+      <g id="routeEdit"></g>
       <g id="dims"></g>
       <g id="measure"></g>
       <g id="selbox"></g>
@@ -372,13 +380,60 @@ function render(){
       stroke:'#fff', 'stroke-width':0.09, 'paint-order':'stroke', 'pointer-events':'none'}, gItems);
     t.textContent = `Khung ${fmt(it.w)} × ${fmt(it.h)} m`;
   }
-  renderRoutes(); renderDims(); renderMeasure(); renderCounts(bad); renderCatList(); renderProps(); renderLegend();
+  renderRoutes(); renderRouteEdit(); renderDims(); renderMeasure(); renderCounts(bad); renderCatList(); renderProps(); renderLegend();
   $('bUndo').disabled = !hist.length; $('bRedo').disabled = !fut.length;
   ['bRot','bFace','bDup','bDel'].forEach(b => $(b).disabled = !sel.size);
   $('bMerge').disabled = selected().filter(i => !isExtra(i)).length < 2;
   $('bSplit').disabled = !selected().some(canSplit);
 }
 
+let routeMode = false, routeDraw = null, selRoute = -1;
+const gRouteEdit = document.getElementById('routeEdit');
+function setRouteMode(on){
+  routeMode = on; if (!on){ routeDraw = null; selRoute = -1; }
+  $('bRouteEdit').classList.toggle('on', on);
+  $('bRouteEdit').textContent = on ? '✓ Xong sửa luồng' : '✎ Sửa luồng khách';
+  $('bRouteNew').textContent = routeDraw ? '✓ Xong đường đang vẽ' : '＋ Vẽ luồng mới';
+  if (on && !showRoute){ showRoute = true; $('bRoute').classList.add('on'); }
+  $('hint').textContent = on ? (routeDraw ? 'Đang vẽ luồng: bấm từng điểm · bấm đúp / Enter để xong · Esc để hủy · Shift: đi thẳng'
+    : 'Đang sửa luồng khách: kéo chấm để dời · bấm + để thêm điểm · bấm đúp chấm để xóa điểm · bấm đường để chọn') : 'Bấm vào ô để chọn. Kéo để di chuyển.';
+  sel.clear(); render();
+}
+function ortho(p, ref){ // Shift: giữ thẳng ngang hoặc dọc so với điểm trước
+  if (!ref) return p; return Math.abs(p.x-ref[0]) > Math.abs(p.y-ref[1]) ? {x:p.x, y:ref[1]} : {x:ref[0], y:p.y};
+}
+function renderRouteEdit(cursor){
+  gRouteEdit.textContent = '';
+  if (!routeMode) return;
+  routes.forEach((pts, ri) => {
+    el('polyline', {points: pts.map(p=>p.join(',')).join(' '), fill:'none', stroke: ri===selRoute ? 'rgba(232,170,0,.55)' : 'rgba(0,0,0,0.001)',
+      'stroke-width':0.9, 'stroke-linecap':'round', 'stroke-linejoin':'round', 'data-ri':ri, style:'cursor:pointer'}, gRouteEdit);
+    for (let i=1;i<pts.length;i++){
+      const mx = (pts[i][0]+pts[i-1][0])/2, my = (pts[i][1]+pts[i-1][1])/2;
+      const g = el('g', {'data-mid':`${ri},${i}`, style:'cursor:copy'}, gRouteEdit);
+      el('circle', {cx:mx, cy:my, r:0.28, fill:'#fff', stroke:'#0096a8', 'stroke-width':0.06}, g);
+      el('path', {d:`M${mx-0.14},${my}H${mx+0.14}M${mx},${my-0.14}V${my+0.14}`, stroke:'#0096a8', 'stroke-width':0.07, 'pointer-events':'none'}, g);
+    }
+    pts.forEach((p, vi) => el('circle', {cx:p[0], cy:p[1], r:0.36, fill: ri===selRoute ? '#e8aa00' : '#0096a8', stroke:'#fff', 'stroke-width':0.08,
+      'data-v':`${ri},${vi}`, style:'cursor:move'}, gRouteEdit));
+  });
+  if (routeDraw && routeDraw.length){
+    const pts = cursor ? [...routeDraw, [cursor.x, cursor.y]] : routeDraw;
+    el('polyline', {points: pts.map(p=>p.join(',')).join(' '), fill:'none', stroke:'#e8aa00', 'stroke-width':0.17, 'stroke-dasharray':'0.45 0.3', 'pointer-events':'none'}, gRouteEdit);
+    routeDraw.forEach(p => el('circle', {cx:p[0], cy:p[1], r:0.3, fill:'#e8aa00', 'pointer-events':'none'}, gRouteEdit));
+  }
+}
+function finishDraw(){
+  if (!routeDraw) return;
+  const pts = routeDraw.filter((p,i,a) => i===0 || Math.hypot(p[0]-a[i-1][0], p[1]-a[i-1][1]) > 0.2);
+  routeDraw = null;
+  if (pts.length >= 2){ pushHist(); routes.push(pts); selRoute = routes.length-1; changed(); setStatus('Đã thêm luồng khách mới', 'ok'); }
+  setRouteMode(true);
+}
+function delRoute(){
+  if (selRoute < 0 || !routes[selRoute]){ setStatus('Bật Sửa luồng rồi bấm vào một đường để chọn', 'err'); return; }
+  pushHist(); routes.splice(selRoute, 1); selRoute = -1; changed();
+}
 function renderRoutes(){
   gRoutes.textContent = '';
   if (!showRoute) return;
@@ -568,8 +623,8 @@ function renderProps(){
 }
 
 /* ---------------- history & saving ---------------- */
-function stateStr(){ return JSON.stringify({items, cats:projCats()}); }
-function loadState(str){ const o = JSON.parse(str); if (Array.isArray(o)) { items = o; return; } items = o.items; setCats(o.cats); }
+function stateStr(){ return JSON.stringify({items, cats:projCats(), routes}); }
+function loadState(str){ const o = JSON.parse(str); if (Array.isArray(o)) { items = o; return; } items = o.items; setCats(o.cats); if (Array.isArray(o.routes)) routes = o.routes; }
 function projCats(){ const o = {}; for (const k in CATS) if (!SYS_CATS[k]) o[k] = CATS[k]; return o; }
 function setCats(c){ CATS = {...(c||{}), ...SYS_CATS}; refreshCatSelect(); }
 function pushHist(){ hist.push(stateStr()); if (hist.length > 100) hist.shift(); fut = []; }
@@ -590,7 +645,7 @@ async function saveNow(){
   if (saving){ pendingSave = true; return; }
   saving = true; setStatus('Đang lưu…');
   try {
-    await db.doc(DOC).set({items: clone(items), cats: projCats(), applied: APPLIED, updatedAt: new Date().toISOString()});
+    await db.doc(DOC).set({items: clone(items), cats: projCats(), routes: clone(routes), applied: APPLIED, updatedAt: new Date().toISOString()});
     const t = new Date(); setStatus(`Đã lưu lúc ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`, 'ok');
   } catch(e){
     if (e && e.code === 'invalid_argument'){ dbWritable = false; setStatus('Bạn chỉ có quyền xem – không lưu được', 'err'); }
@@ -702,6 +757,29 @@ svg.addEventListener('pointerdown', e => {
   if (pointers.size === 2){ drag = {mode:'pinch', d0:pinchDist(), v0:{...view}}; return; }
   const g = e.target.closest('.item');
   const p = toWorld(e.clientX, e.clientY);
+  if (routeMode){
+    if (routeDraw){
+      let q = {x:snap(p.x), y:snap(p.y)};
+      if (e.shiftKey) q = ortho(q, routeDraw[routeDraw.length-1]);
+      routeDraw.push([r1(q.x), r1(q.y)]); renderRouteEdit(); return;
+    }
+    const v = e.target.closest('[data-v]'), m = e.target.closest('[data-mid]'), ln = e.target.closest('[data-ri]');
+    if (v || m){
+      const snapshot = stateStr();
+      let ri, vi;
+      if (v){ [ri, vi] = v.getAttribute('data-v').split(',').map(Number); }
+      else { [ri, vi] = m.getAttribute('data-mid').split(',').map(Number);
+        const a = routes[ri][vi-1], b = routes[ri][vi];
+        routes[ri].splice(vi, 0, [r1((a[0]+b[0])/2), r1((a[1]+b[1])/2)]); }
+      selRoute = ri;
+      drag = {mode:'vtx', ri, vi, snapshot, moved: !!m};
+      svg.setPointerCapture(e.pointerId); render(); return;
+    }
+    if (ln){ selRoute = Number(ln.getAttribute('data-ri')); render(); return; }
+    selRoute = -1; renderRouteEdit();
+    drag = {mode:'pan', c0:{x:e.clientX, y:e.clientY}, v0:{...view}, moved:false};
+    svg.classList.add('panning'); svg.setPointerCapture(e.pointerId); return;
+  }
   if (g){
     const id = g.getAttribute('data-id');
     if (e.shiftKey || e.ctrlKey || e.metaKey){ sel.has(id) ? sel.delete(id) : sel.add(id); render(); return; }
@@ -718,6 +796,8 @@ svg.addEventListener('pointerdown', e => {
 function pinchDist(){ const [a,b] = [...pointers.values()]; return Math.hypot(a.x-b.x, a.y-b.y); }
 svg.addEventListener('pointermove', e => {
   if (pointers.has(e.pointerId)) pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if (routeMode && routeDraw && !drag){ let q = toWorld(e.clientX, e.clientY); q = {x:snap(q.x), y:snap(q.y)};
+    if (e.shiftKey) q = ortho(q, routeDraw[routeDraw.length-1]); renderRouteEdit(q); return; }
   if (!drag) return;
   if (drag.mode === 'pinch' && pointers.size === 2){
     const k = drag.d0 / pinchDist(); const [a,b] = [...pointers.values()];
@@ -730,6 +810,11 @@ svg.addEventListener('pointermove', e => {
     view.x = drag.v0.x - dx; view.y = drag.v0.y - dy; applyView(); return;
   }
   const p = toWorld(e.clientX, e.clientY);
+  if (drag.mode === 'vtx'){
+    const pts = routes[drag.ri]; let q = {x:snap(p.x), y:snap(p.y)};
+    if (e.shiftKey) q = ortho(q, pts[drag.vi-1] || pts[drag.vi+1]);
+    pts[drag.vi] = [r1(q.x), r1(q.y)]; drag.moved = true; renderRoutes(); renderRouteEdit(); return;
+  }
   if (drag.mode === 'move'){
     const dx = snap(p.x - drag.p0.x), dy = snap(p.y - drag.p0.y);
     if (dx || dy) drag.moved = true;
@@ -746,7 +831,8 @@ function endPointer(e){
   pointers.delete(e.pointerId);
   if (!drag) return;
   if (drag.mode === 'move' && drag.moved){ hist.push(drag.snapshot); if (hist.length>100) hist.shift(); fut = []; changed(); }
-  if (drag.mode === 'pan'){ svg.classList.remove('panning'); if (!drag.moved && sel.size){ sel.clear(); render(); } }
+  if (drag.mode === 'vtx'){ if (drag.moved){ hist.push(drag.snapshot); if (hist.length>100) hist.shift(); fut = []; changed(); } else render(); }
+  if (drag.mode === 'pan'){ svg.classList.remove('panning'); if (!routeMode && !drag.moved && sel.size){ sel.clear(); render(); } }
   if (drag.mode === 'box' && drag.r){
     const r = drag.r; gSel.textContent = '';
     for (const it of items) if (it.x >= r.x && it.y >= r.y && it.x+it.w <= r.x+r.w && it.y+it.h <= r.y+r.h) sel.add(it.id);
@@ -756,6 +842,15 @@ function endPointer(e){
   drag = null;
 }
 svg.addEventListener('pointerup', endPointer);
+svg.addEventListener('dblclick', e => {
+  if (!routeMode) return;
+  if (routeDraw){ routeDraw.pop(); finishDraw(); return; }            // bấm đúp kết thúc đường đang vẽ
+  const v = e.target.closest('[data-v]'); if (!v) return;
+  const [ri, vi] = v.getAttribute('data-v').split(',').map(Number);
+  pushHist();
+  if (routes[ri].length > 2) routes[ri].splice(vi, 1); else { routes.splice(ri, 1); selRoute = -1; }
+  changed();
+});
 svg.addEventListener('pointercancel', endPointer);
 svg.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.deltaY > 0 ? 1.12 : 1/1.12, e.clientX, e.clientY); }, {passive:false});
 
@@ -766,6 +861,11 @@ document.addEventListener('keydown', e => {
   if (mod && k === 'y'){ e.preventDefault(); redo(); return; }
   if (mod && k === 'd'){ e.preventDefault(); dupSel(); return; }
   if (mod && k === 'a'){ e.preventDefault(); sel = new Set(items.map(i=>i.id)); render(); return; }
+  if (routeMode){
+    if (k === 'enter' && routeDraw){ finishDraw(); return; }
+    if (k === 'escape'){ if (routeDraw){ routeDraw = null; setRouteMode(true); } else setRouteMode(false); return; }
+    if ((k === 'delete' || k === 'backspace') && selRoute >= 0){ e.preventDefault(); delRoute(); return; }
+  }
   if (k === 'delete' || k === 'backspace'){ e.preventDefault(); delSel(); return; }
   if (k === 'r'){ rotSel(); return; }
   if (k === 'g'){ mergeSel(); return; }
@@ -778,13 +878,16 @@ document.addEventListener('keydown', e => {
 
 /* ---------------- buttons ---------------- */
 $('bUndo').onclick = undo; $('bRedo').onclick = redo; $('bDel').onclick = delSel;
+$('bRouteEdit').onclick = () => setRouteMode(!routeMode);
+$('bRouteNew').onclick = () => { if (routeDraw){ finishDraw(); return; } routeMode = true; routeDraw = []; setRouteMode(true); };
+$('bRouteDel').onclick = delRoute;
 $('bMerge').onclick = mergeSel; $('bSplit').onclick = splitSel;
 $('bRot').onclick = rotSel; $('bFace').onclick = faceSel; $('bDup').onclick = dupSel;
 $('bRenum').onclick = async () => { if (await confirmBox('Đánh số lại tất cả ô theo vị trí (từ trên xuống, trái sang phải) trong từng nhóm?')) renumber(); };
 $('bRoute').onclick = e => { showRoute = !showRoute; e.currentTarget.classList.toggle('on', showRoute); render(); };
 $('bDims').onclick = e => { showDims = !showDims; e.currentTarget.classList.toggle('on', showDims); render(); };
 $('bMeasure').onclick = e => { showMeasure = !showMeasure; e.currentTarget.classList.toggle('on', showMeasure); render(); };
-$('bReset').onclick = async () => { if (await confirmBox('Quay về bản layout gốc? Những thay đổi hiện tại sẽ mất, nhưng vẫn bấm Hoàn tác được.')){ pushHist(); items = clone(original); setCats(clone(CFG.cats||{})); sel.clear(); changed(); } };
+$('bReset').onclick = async () => { if (await confirmBox('Quay về bản layout gốc? Những thay đổi hiện tại sẽ mất, nhưng vẫn bấm Hoàn tác được.')){ pushHist(); items = clone(original); setCats(clone(CFG.cats||{})); routes = clone(CFG.routes||[]); sel.clear(); changed(); } };
 $('zIn').onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(1/1.3, r.left+r.width/2, r.top+r.height/2); };
 $('zOut').onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(1.3, r.left+r.width/2, r.top+r.height/2); };
 $('zFit').onclick = fit;
@@ -945,6 +1048,7 @@ async function boot(){
       items = clone(body.items).map(i => ({...i, id: i.id || uid()}));
       if (body.cats && typeof body.cats === 'object') setCats(clone(body.cats));
       APPLIED = Array.isArray(body.applied) ? [...body.applied] : [];
+      if (Array.isArray(body.routes)) routes = clone(body.routes);
       const seeds = (CFG.seedItems || []).filter(sd => !APPLIED.includes(sd.id));
       if (seeds.length){ seeds.forEach(sd => { if (!items.some(i => i.id === sd.id)) items.push(clone(sd)); APPLIED.push(sd.id); }); }
       sel.clear(); render();
