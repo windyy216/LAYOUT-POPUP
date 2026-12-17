@@ -31,7 +31,7 @@ Bản trong thư mục gốc là **chợ trong nhà Noel–Tết, tầng trệt 
 | `module` `{w,h}` | Gian chuẩn (m): ngang mặt tiền × sâu |
 | `big` `{w,h}` | Gian lớn (m) |
 | `cats` | Nhóm ngành `{MÃ: {n: tên, c: màu}}` – sửa được ngay trên trang |
-| `legend` | Bảng chú thích + khung tên: `{x, y, w, h, title, project, place, org}` (m), hoặc `null` |
+| `legend` | `{x, y, title}` vị trí bảng chú thích trên bản vẽ (m), hoặc `null` |
 | `view` | `{x, y, w, h}` khung nhìn mặc định (m), hoặc `null` = toàn bộ |
 | `W`, `H`, `px` | Kích thước ảnh nền theo mét, và px/m |
 | `ref` | `[[x1,y1],[x2,y2], mét]` mốc đo thật, vẽ nét đứt đỏ |
