@@ -37,9 +37,14 @@
 }
 },
 "legend": {
-"x": 8.6,
-"y": 52.6,
-"title": "BỐ CỤC CHỢ TRONG NHÀ"
+"x": 8.3,
+"y": 52.0,
+"w": 30.4,
+"h": 30.9,
+"title": "MẶT BẰNG BỐ TRÍ GIAN HÀNG",
+"project": "Chợ trong nhà Noel – Tết 2026–2027",
+"place": "Tầng trệt Helio Center, Đà Nẵng",
+"org": "Phòng Marketing – Helio Center"
 },
 "view": {
 "x": -1,
